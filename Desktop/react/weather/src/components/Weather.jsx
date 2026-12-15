@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from "react";
+ import React, { useEffect, useState } from "react";
 import axios from "axios";
 import bgImg from "../img/bg.jpeg";
 import sunVideo from "../img/gif.mp4";
@@ -24,7 +24,13 @@ function Weather() {
     { name: "القنيطرة", lat: 33.1259, lon: 35.8246 },
   ];
 
+  // يبدأ التطبيق بمدينة إدلب تلقائياً
   const [selectedCity, setSelectedCity] = useState(cities[0]);
+  // حفظ آخر استعلام (إحداثيات أو اسم مدينة) لتحديث الحرارة عند تغيير الوحدة
+  const [lastParams, setLastParams] = useState({
+    lat: cities[0].lat,
+    lon: cities[0].lon,
+  });
   const [searchQuery, setSearchQuery] = useState("");
   const [unit, setUnit] = useState("metric"); // metric = °C, imperial = °F
   const [error, setError] = useState("");
@@ -76,14 +82,13 @@ function Weather() {
 
       // 2. توقعات 5 أيام (نأخذ قراءة واحدة لكل يوم الساعة 12 ظهراً)
       const forecastRes = await axios.get(
-        "https://api.openweathermap.org/data/2.5/forecast" ,
-
-             {
+        "https://api.openweathermap.org/data/2.5/forecast",
+        {
           params: {
             ...params,
             appid: apiKey,
             units: unit,
-            lang: "ar" ,
+            lang: "ar",
           },
         }
       );
@@ -96,21 +101,36 @@ function Weather() {
     }
   };
 
-  // التحديث عند تغيير المدينة من القائمة أو تغيير وحدة الحرارة
+  // التحديث عند تغيير المدينة أو تغيير وحدة الحرارة (°C / °F)
   useEffect(() => {
-    fetchWeatherData({ lat: selectedCity.lat, lon: selectedCity.lon });
-  }, [selectedCity, unit]);
+    if (lastParams) {
+      fetchWeatherData(lastParams);
+    }
+  }, [lastParams, unit]);
 
-  // البحث بالكتابة
+  // البحث بالكتابة وربطه مع القائمة المنسدلة
   const handleSearch = (e) => {
     e.preventDefault();
-    if (!searchQuery.trim()) return;
-    fetchWeatherData({ q: searchQuery });
+    const trimmed = searchQuery.trim();
+    if (!trimmed) return;
+
+    // إذا كانت المدينة المكتوبة موجودة في القائمة، نحددها في القائمة تلقائياً
+    const matchedCity = cities.find((c) => c.name === trimmed);
+    if (matchedCity) {
+      setSelectedCity(matchedCity);
+      setLastParams({ lat: matchedCity.lat, lon: matchedCity.lon });
+    } else {
+      // إذا كانت مدينة عالمية أخرى، نُفرغ القائمة المنسدلة لتعرض "اختر مدينة..."
+      setSelectedCity(null);
+      setLastParams({ q: trimmed });
+    }
+
     setSearchQuery("");
   };
-
-  // تحديد الفيديو حسب حالة الطقس
-  const isRainy = ["Rain", "Drizzle", "Thunderstorm"].includes(weather.mainCondition);
+ // تحديد الفيديو حسب حالة الطقس
+  const isRainy = ["Rain", "Drizzle", "Thunderstorm"].includes(
+    weather.mainCondition
+  );
 
   // تنسيق اسم اليوم بالعربية
   const getDayName = (dateStr) => {
@@ -119,18 +139,24 @@ function Weather() {
   };
 
   return (
-    <div className="weather-container ">
+    <div className="weather-container">
       <div className="pro-card">
         {/* الشريط العلوي: قائمة المدن + زر تغيير الوحدة */}
         <div className="top-bar">
           <select
             className="city-select"
-            value={selectedCity.name}
+            value={selectedCity ? selectedCity.name : ""}
             onChange={(e) => {
               const found = cities.find((c) => c.name === e.target.value);
-              if (found) setSelectedCity(found);
+              if (found) {
+                setSelectedCity(found);
+                setLastParams({ lat: found.lat, lon: found.lon });
+              }
             }}
           >
+            <option value="" disabled>
+              اختر مدينة...
+            </option>
             {cities.map((city) => (
               <option key={city.name} value={city.name}>
                 {city.name}
@@ -173,15 +199,14 @@ function Weather() {
             />
           </div>
 
-
           <h2 className="city-title">{weather.name}</h2>
 
           <div className="temp-display">
             <span className="big-temp">{weather.temp}°</span>
             <img
-              src={ `https://openweathermap.org/img/wn/${weather.icon}@2x.png`}
-            alt={weather.description}
-            className="weather-icon"
+              src={`https://openweathermap.org/img/wn/${weather.icon}@2x.png`}
+              alt={weather.description}
+              className="weather-icon"
             />
           </div>
 
@@ -202,7 +227,7 @@ function Weather() {
             <span className="detail-value">{weather.windSpeed} كم/س</span>
           </div>
           <div className="detail-item">
-            <span className="detail-label">🌡️ المحسوسة</span>
+            <span className="detail-label">🌡 المحسوسة</span>
             <span className="detail-value">{weather.feels_like}°</span>
           </div>
         </div>
@@ -214,11 +239,11 @@ function Weather() {
             <div className="forecast-list">
               {forecast.map((item) => (
                 <div key={item.dt} className="forecast-item">
-                  <span className="f-day">{getDayName(item.dt_txt)}</span>
+<span className="f-day">{getDayName(item.dt_txt)}</span>
                   <img
                     src={`https://openweathermap.org/img/wn/${item.weather[0].icon}.png`}
-                  alt=""
-                  width={40}
+                    alt=""
+                    width={40}
                   />
                   <span className="f-temp">{Math.round(item.main.temp)}°</span>
                 </div>
